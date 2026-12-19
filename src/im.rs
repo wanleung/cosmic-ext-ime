@@ -317,8 +317,16 @@ impl State {
                 }
                 self.xkb_state = Some(xkb::State::new(&keymap));
                 self.keymap = Some(keymap);
+                // `no_keymap`, not a copy of this one: we forward the very
+                // keycodes the grab handed us, so they must be resolved
+                // against the seat's own keymap and its active layout.
+                // Handing the virtual keyboard a keymap of our own makes
+                // cosmic-comp swap the seat keymap to it on the first
+                // forwarded key, which rebuilds the seat's xkb state and
+                // resets the locked layout group to 0 -- Chinese input then
+                // switched itself off the moment we forwarded a Shift press.
                 self.virtual_keyboard
-                    .keymap(format as u32, vk_fd.as_fd(), size);
+                    .keymap(KeymapFormat::NoKeymap as u32, vk_fd.as_fd(), size);
                 self.keymap_fd = Some(vk_fd);
                 self.apply_layout();
             }
