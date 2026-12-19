@@ -10,3 +10,4 @@
 /debian/debhelper-build-stamp
 /dist
 /data/blog
+/history.txt
