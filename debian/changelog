@@ -1,3 +1,9 @@
+cosmic-ext-ime (0.2.2) noble; urgency=medium
+
+  * Keep Chinese input on when forwarding keys to the virtual keyboard
+
+ -- Wan Leung Wong <me@wanleung.com>  Sat, 19 Dec 2026 00:41:28 +0000
+
 cosmic-ext-ime (0.2.1) noble; urgency=medium
 
   * Refuse to start a second daemon instance; handle --version/--help
