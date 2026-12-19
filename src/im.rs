@@ -56,6 +56,10 @@ pub struct State {
     xkb_state: Option<xkb::State>,
     /// Keymap fd handed to the virtual keyboard; kept alive for its lifetime.
     keymap_fd: Option<OwnedFd>,
+    /// Last modifier masks and layout group the compositor sent, replayed
+    /// onto a freshly built xkb state so reloading the keymap does not drop
+    /// the active layout back to group 0.
+    mods: Option<(u32, u32, u32, u32)>,
     /// Chinese input follows the active xkb layout (needs >1 layout configured).
     follow_layout: bool,
 
@@ -118,6 +122,7 @@ impl State {
             keymap: None,
             xkb_state: None,
             keymap_fd: None,
+            mods: None,
             follow_layout: false,
             done_serial: 0,
             pending_activate: false,
@@ -315,7 +320,19 @@ impl State {
                          COSMIC Settings > Keyboard to switch with Super+Space"
                     );
                 }
-                self.xkb_state = Some(xkb::State::new(&keymap));
+                // A new xkb state starts at group 0, so re-apply what the
+                // compositor last told us; otherwise every grab re-keymap
+                // reads back as "English (US)" and briefly turns Chinese
+                // input off until the next modifiers event rescues it.
+                let mut xkb_state = xkb::State::new(&keymap);
+                if let Some((depressed, latched, locked, mut group)) = self.mods {
+                    // The layout config may have shrunk since we stored it.
+                    if group >= keymap.num_layouts() {
+                        group = 0;
+                    }
+                    xkb_state.update_mask(depressed, latched, locked, 0, 0, group);
+                }
+                self.xkb_state = Some(xkb_state);
                 self.keymap = Some(keymap);
                 // `no_keymap`, not a copy of this one: we forward the very
                 // keycodes the grab handed us, so they must be resolved
@@ -573,6 +590,7 @@ impl Dispatch<ZwpInputMethodKeyboardGrabV2, ()> for State {
                 group,
                 ..
             } => {
+                state.mods = Some((mods_depressed, mods_latched, mods_locked, group));
                 if let Some(xkb_state) = state.xkb_state.as_mut() {
                     xkb_state.update_mask(mods_depressed, mods_latched, mods_locked, 0, 0, group);
                 }
